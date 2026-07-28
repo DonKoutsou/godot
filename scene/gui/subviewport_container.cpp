@@ -33,6 +33,9 @@
 #include "core/config/engine.h"
 #include "core/object/class_db.h"
 #include "scene/main/viewport.h"
+#include "core/object/callable_mp.h"
+
+bool viewport_size_update_pending = false;
 
 Size2 SubViewportContainer::get_minimum_size() const {
 	if (stretch) {
@@ -85,15 +88,86 @@ void SubViewportContainer::recalc_force_viewport_sizes() {
 		return;
 	}
 
-	// If stretch is enabled, make sure that all child SubViwewports have the correct size.
+	Viewport *parent_vp = get_viewport();
+
+	Transform2D parent_final_xform;
+	if (parent_vp) {
+		parent_final_xform = parent_vp->get_final_transform();
+	}
+
+	Transform2D container_xform = parent_final_xform * get_global_transform_with_canvas();
+
+	Vector2 render_scale(
+		container_xform.columns[0].length(),
+		container_xform.columns[1].length()
+	);
+
+	Size2 logical_size_f = get_size() / shrink;
+
+	Size2i logical_size(
+			MAX(1, int(Math::round(logical_size_f.x))),
+			MAX(1, int(Math::round(logical_size_f.y))));
+
+	Size2i render_size(
+			MAX(1, int(Math::ceil(logical_size_f.x * render_scale.x))),
+			MAX(1, int(Math::ceil(logical_size_f.y * render_scale.y))));
+
 	for (int i = 0; i < get_child_count(); i++) {
 		SubViewport *c = Object::cast_to<SubViewport>(get_child(i));
 		if (!c) {
 			continue;
 		}
 
-		c->set_size_force(get_size() / shrink);
+		if (!c->is_size_2d_override_stretch_enabled()) {
+			c->set_size_2d_override_stretch(true);
+		}
+
+		if (c->get_size_2d_override() != logical_size) {
+			c->set_size_2d_override(logical_size);
+		}
+
+		if (c->get_size() != render_size) {
+			c->set_size_force(render_size);
+		}
+
+		//attempt to updat viewports that are set to update dissabled to update.
+		if (c->get_update_mode() != SubViewport::UPDATE_ALWAYS && c->get_update_mode() != SubViewport::UPDATE_WHEN_VISIBLE) {
+			c->set_update_mode(SubViewport::UPDATE_ONCE);
+		}
 	}
+}
+
+void SubViewportContainer::_parent_viewport_size_changed() {
+	if (!is_inside_tree()) {
+		return;
+	}
+	if (viewport_size_update_pending) {
+		return;
+	}
+
+	viewport_size_update_pending = true;
+	call_deferred(SNAME("_update_viewport_sizes_deferred"));
+}
+
+//hoping this might help with optimisation, only recalc at the end of the frame
+void SubViewportContainer::_queue_recalc_force_viewport_sizes() {
+	if (viewport_size_update_pending) {
+		return;
+	}
+
+	viewport_size_update_pending = true;
+	call_deferred(SNAME("_update_viewport_sizes_deferred"));
+}
+
+void SubViewportContainer::_update_viewport_sizes_deferred() {
+	viewport_size_update_pending = false;
+
+	if (!is_inside_tree()) {
+		return;
+	}
+
+	recalc_force_viewport_sizes();
+	queue_redraw();
 }
 
 int SubViewportContainer::get_stretch_shrink() const {
@@ -111,24 +185,38 @@ Vector<int> SubViewportContainer::get_allowed_size_flags_vertical() const {
 void SubViewportContainer::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_RESIZED: {
-			recalc_force_viewport_sizes();
+			_queue_recalc_force_viewport_sizes();
 		} break;
 
-		case NOTIFICATION_ENTER_TREE:
 		case NOTIFICATION_VISIBILITY_CHANGED: {
 			for (int i = 0; i < get_child_count(); i++) {
 				SubViewport *c = Object::cast_to<SubViewport>(get_child(i));
 				if (!c) {
 					continue;
 				}
+			}
+		} break;
 
-				if (is_visible_in_tree()) {
-					c->set_update_mode(SubViewport::UPDATE_ALWAYS);
-				} else {
-					c->set_update_mode(SubViewport::UPDATE_DISABLED);
+		case NOTIFICATION_ENTER_TREE: {
+
+			Viewport *vp = get_viewport();
+			if (vp) {
+				Callable cb = callable_mp(this, &SubViewportContainer::_parent_viewport_size_changed);
+				if (!vp->is_connected(SNAME("size_changed"), cb)) {
+					vp->connect(SNAME("size_changed"), cb, CONNECT_DEFERRED);
+				}
+			}
+
+			callable_mp(this, &SubViewportContainer::_parent_viewport_size_changed).call_deferred();
+
+
+			for (int i = 0; i < get_child_count(); i++) {
+				SubViewport *c = Object::cast_to<SubViewport>(get_child(i));
+				if (!c) {
+					continue;
 				}
 
-				c->set_handle_input_locally(false); //do not handle input locally here
+				c->set_handle_input_locally(false);
 			}
 		} break;
 
@@ -158,6 +246,25 @@ void SubViewportContainer::_notification(int p_what) {
 			set_process_input(false);
 			set_process_unhandled_input(true);
 		} break;
+
+		case NOTIFICATION_EXIT_TREE: {
+			Viewport *vp = get_viewport();
+			if (vp) {
+				Callable cb = callable_mp(this, &SubViewportContainer::_parent_viewport_size_changed);
+				if (vp->is_connected(SNAME("size_changed"), cb)) {
+					vp->disconnect(SNAME("size_changed"), cb);
+				}
+			}
+		} break;
+
+		case NOTIFICATION_READY: {
+			callable_mp(this, &SubViewportContainer::_parent_viewport_size_changed).call_deferred();
+		} break;
+	
+		case NOTIFICATION_TRANSFORM_CHANGED: {
+			queue_redraw();
+		} break;
+
 	}
 }
 
@@ -234,7 +341,7 @@ void SubViewportContainer::_send_event_to_viewports(const Ref<InputEvent> &p_eve
 			continue;
 		}
 
-		c->push_input(p_event);
+		c->push_input(p_event, true);
 	}
 }
 
@@ -298,6 +405,10 @@ void SubViewportContainer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_mouse_target", "amount"), &SubViewportContainer::set_mouse_target);
 	ClassDB::bind_method(D_METHOD("is_mouse_target_enabled"), &SubViewportContainer::is_mouse_target_enabled);
 
+	ClassDB::bind_method(D_METHOD("_parent_viewport_size_changed"), &SubViewportContainer::_parent_viewport_size_changed);
+	ClassDB::bind_method(D_METHOD("_update_viewport_sizes_deferred"), &SubViewportContainer::_update_viewport_sizes_deferred);
+	ClassDB::bind_method(D_METHOD("recalc_force_viewport_sizes"), &SubViewportContainer::recalc_force_viewport_sizes);
+
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "stretch"), "set_stretch", "is_stretch_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "stretch_shrink", PROPERTY_HINT_RANGE, "1,32,1,or_greater"), "set_stretch_shrink", "get_stretch_shrink");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "mouse_target"), "set_mouse_target", "is_mouse_target_enabled");
@@ -308,4 +419,5 @@ void SubViewportContainer::_bind_methods() {
 SubViewportContainer::SubViewportContainer() {
 	set_process_unhandled_input(true);
 	set_focus_mode(FOCUS_CLICK);
+	set_notify_transform(true);
 }

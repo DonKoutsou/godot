@@ -43,6 +43,9 @@ class SubViewportContainer : public Container {
 	bool _is_propagated_in_gui_input(const Ref<InputEvent> &p_event);
 	void _send_event_to_viewports(const Ref<InputEvent> &p_event);
 	void _propagate_nonpositional_event(const Ref<InputEvent> &p_event);
+	void _parent_viewport_size_changed();
+	void _update_viewport_sizes_deferred();
+	void _queue_recalc_force_viewport_sizes();
 
 protected:
 	void _notification(int p_what);

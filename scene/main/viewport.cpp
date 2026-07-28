@@ -3426,7 +3426,7 @@ void Viewport::_update_mouse_over(Vector2 p_pos) {
 			if (notify_embedded_viewports) {
 				v->notification(NOTIFICATION_VP_MOUSE_ENTER);
 			}
-			v->_update_mouse_over(v->get_final_transform().affine_inverse().xform(pos));
+			v->_update_mouse_over(pos);
 		}
 
 		Viewport *section_root = get_section_root_viewport();
@@ -5731,7 +5731,7 @@ Transform2D SubViewport::get_screen_transform_internal(bool p_absolute_position)
 	} else {
 		WARN_PRINT_ONCE("SubViewport is not a child of a SubViewportContainer. get_screen_transform doesn't return the actual screen position.");
 	}
-	return container_transform * get_final_transform();
+	return container_transform * get_global_canvas_transform();
 }
 
 Transform2D SubViewport::get_popup_base_transform() const {
@@ -5747,7 +5747,7 @@ Transform2D SubViewport::get_popup_base_transform() const {
 	if (c->is_stretch_enabled()) {
 		container_transform.scale(Vector2(c->get_stretch_shrink(), c->get_stretch_shrink()));
 	}
-	return c->get_screen_transform() * container_transform * get_final_transform();
+	return c->get_screen_transform() * container_transform * get_global_canvas_transform();
 }
 
 Viewport *SubViewport::get_section_root_viewport() const {
