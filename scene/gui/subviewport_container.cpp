@@ -130,6 +130,8 @@ void SubViewportContainer::recalc_force_viewport_sizes() {
 			c->set_size_force(render_size);
 		}
 
+		//c->set_size_force_with_2d_override(render_size, logical_size, true);
+
 		//attempt to updat viewports that are set to update dissabled to update.
 		if (c->get_update_mode() != SubViewport::UPDATE_ALWAYS && c->get_update_mode() != SubViewport::UPDATE_WHEN_VISIBLE) {
 			c->set_update_mode(SubViewport::UPDATE_ONCE);
@@ -407,7 +409,7 @@ void SubViewportContainer::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("_parent_viewport_size_changed"), &SubViewportContainer::_parent_viewport_size_changed);
 	ClassDB::bind_method(D_METHOD("_update_viewport_sizes_deferred"), &SubViewportContainer::_update_viewport_sizes_deferred);
-	ClassDB::bind_method(D_METHOD("recalc_force_viewport_sizes"), &SubViewportContainer::recalc_force_viewport_sizes);
+	ClassDB::bind_method(D_METHOD("_queue_recalc_force_viewport_sizes"), &SubViewportContainer::_queue_recalc_force_viewport_sizes);
 
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "stretch"), "set_stretch", "is_stretch_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "stretch_shrink", PROPERTY_HINT_RANGE, "1,32,1,or_greater"), "set_stretch_shrink", "get_stretch_shrink");
