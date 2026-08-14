@@ -287,7 +287,6 @@ class ScriptEditor : public PanelContainer {
 
 	static int script_editor_func_count;
 	static CreateScriptEditorFunc script_editor_funcs[SCRIPT_EDITOR_FUNC_MAX];
-
 	Vector<Ref<EditorSyntaxHighlighter>> syntax_highlighters;
 
 	struct ScriptHistory {
@@ -424,7 +423,7 @@ class ScriptEditor : public PanelContainer {
 	void _update_history_pos(int p_new_pos);
 	void _update_modified_scripts_for_external_editor(Ref<Script> p_for_script = Ref<Script>());
 
-	void _script_changed();
+	void _validation_updated();
 	int file_dialog_option;
 	void _file_dialog_action(const String &p_file);
 
@@ -459,6 +458,8 @@ protected:
 public:
 	static ScriptEditor *get_singleton() { return script_editor; }
 	static ScriptEditor *get_bottom_script_editor() { return bottom_script_editor; }
+
+	static Dictionary get_context_data(Control *p_tab_control);
 
 	bool toggle_files_panel();
 	bool is_files_panel_toggled();
