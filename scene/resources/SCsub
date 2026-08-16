@@ -9,6 +9,7 @@ thirdparty_obj = []
 
 thirdparty_dir = "#thirdparty/misc/"
 thirdparty_sources = [
+    "mikktspace.c",
     "qoa.c",
 ]
 
@@ -32,4 +33,3 @@ env.Depends(scene_obj, thirdparty_obj)
 SConscript("2d/SCsub")
 if not env["disable_3d"]:
     SConscript("3d/SCsub")
-SConscript("audio/SCsub")

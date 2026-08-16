@@ -180,7 +180,9 @@ bool Object::_predelete() {
 
 	// Destruction order starts with the most derived class, and progresses towards the base Object class:
 	// Script subclasses -> GDExtension subclasses -> C++ subclasses -> Object
-	memdelete(script_instance);
+	if (script_instance) {
+		memdelete(script_instance);
+	}
 	script_instance = nullptr;
 
 	if (_extension) {
@@ -267,8 +269,16 @@ void Object::set(const StringName &p_name, const Variant &p_value, bool *r_valid
 		return;
 
 	} else {
-		if (p_name.string().begins_with("metadata/")) {
-			set_meta(p_name.string().substr(strlen("metadata/")), p_value);
+		Variant **V = metadata_properties.getptr(p_name);
+		if (V) {
+			**V = p_value;
+			if (r_valid) {
+				*r_valid = true;
+			}
+			return;
+		} else if (p_name.operator String().begins_with("metadata/")) {
+			// Must exist, otherwise duplicate() will not work.
+			set_meta(p_name.operator String().replace_first("metadata/", ""), p_value);
 			if (r_valid) {
 				*r_valid = true;
 			}
@@ -341,21 +351,14 @@ Variant Object::get(const StringName &p_name, bool *r_valid) const {
 		return ret;
 	}
 
-	if (p_name.string().begins_with("metadata/")) {
-		const StringName meta_key = p_name.string().substr(strlen("metadata/"));
-		const Variant *V = metadata.getptr(meta_key);
-		if (V) {
-			ret = *V;
-			if (r_valid) {
-				*r_valid = true;
-			}
-			return ret;
-		} else {
-			if (r_valid) {
-				*r_valid = false;
-			}
-			return Variant();
+	const Variant *const *V = metadata_properties.getptr(p_name);
+
+	if (V) {
+		ret = **V;
+		if (r_valid) {
+			*r_valid = true;
 		}
+		return ret;
 
 	} else {
 #ifdef TOOLS_ENABLED
@@ -519,7 +522,7 @@ void Object::get_property_list(List<PropertyInfo> *p_list, bool p_reversed) cons
 	}
 
 	for (const KeyValue<StringName, Variant> &K : metadata) {
-		PropertyInfo pi = PropertyInfo(K.value.get_type(), "metadata/" + K.key.string());
+		PropertyInfo pi = PropertyInfo(K.value.get_type(), "metadata/" + K.key.operator String());
 		if (K.value.get_type() == Variant::OBJECT) {
 			pi.hint = PROPERTY_HINT_RESOURCE_TYPE;
 			Object *obj = K.value;
@@ -997,7 +1000,9 @@ void Object::set_script_instance(ScriptInstance *p_instance) {
 		return;
 	}
 
-	memdelete(script_instance);
+	if (script_instance) {
+		memdelete(script_instance);
+	}
 
 	script_instance = p_instance;
 }
@@ -1016,6 +1021,7 @@ void Object::set_meta(const StringName &p_name, const Variant &p_value) {
 			metadata.erase(p_name);
 
 			const String &sname = p_name;
+			metadata_properties.erase("metadata/" + sname);
 			if (!sname.begins_with("_")) {
 				// Metadata starting with _ don't show up in the inspector, so no need to update.
 				notify_property_list_changed();
@@ -1028,10 +1034,11 @@ void Object::set_meta(const StringName &p_name, const Variant &p_value) {
 	if (E) {
 		E->value = p_value;
 	} else {
-		ERR_FAIL_COND_MSG(!p_name.string().is_valid_unicode_identifier(), vformat("Invalid metadata identifier: '%s'.", p_name));
-		metadata.insert(p_name, p_value);
+		ERR_FAIL_COND_MSG(!p_name.operator String().is_valid_ascii_identifier(), vformat("Invalid metadata identifier: '%s'.", p_name));
+		Variant *V = &metadata.insert(p_name, p_value)->value;
 
 		const String &sname = p_name;
+		metadata_properties["metadata/" + sname] = V;
 		if (!sname.begins_with("_")) {
 			notify_property_list_changed();
 		}
@@ -1533,7 +1540,7 @@ Error Object::connect(const StringName &p_signal, const Callable &p_callable, ui
 #ifdef TOOLS_ENABLED
 			else {
 				//allow connecting signals anyway if script is invalid, see issue #17070
-				if (!script_instance->get_script()->is_script_valid()) {
+				if (!script_instance->get_script()->is_valid()) {
 					signal_is_valid = true;
 				}
 			}
@@ -2359,7 +2366,9 @@ Object::~Object() {
 		memfree(_instance_bindings);
 	}
 
-	memdelete(signal_mutex);
+	if (signal_mutex) {
+		memdelete(signal_mutex);
+	}
 }
 
 bool predelete_handler(Object *p_object) {

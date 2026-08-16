@@ -61,7 +61,6 @@
 #ifndef PHYSICS_3D_DISABLED
 #include "scene/3d/physics/collision_object_3d.h"
 #include "scene/3d/physics/collision_shape_3d.h"
-#include "servers/physics_3d/direct_states/physics_direct_space_state_3d.h"
 #endif // PHYSICS_3D_DISABLED
 #include "scene/3d/visual_instance_3d.h"
 #include "scene/resources/3d/convex_polygon_shape_3d.h"
@@ -1231,9 +1230,9 @@ void RuntimeNodeSelect::_find_3d_items_at_pos(const Point2 &p_pos, Vector<Select
 #ifndef PHYSICS_3D_DISABLED
 	// Start with physical objects.
 	PhysicsDirectSpaceState3D *ss = root->get_world_3d()->get_direct_space_state();
-	PS3DT::RayResult result;
+	PhysicsDirectSpaceState3D::RayResult result;
 	HashSet<RID> excluded;
-	PS3DT::RayParameters ray_params;
+	PhysicsDirectSpaceState3D::RayParameters ray_params;
 	ray_params.from = pos;
 	ray_params.to = to;
 	ray_params.collide_with_areas = true;
@@ -1357,13 +1356,13 @@ void RuntimeNodeSelect::_find_3d_items_at_rect(const Rect2 &p_rect, Vector<Selec
 
 	// Start with physical objects.
 	PhysicsDirectSpaceState3D *ss = root->get_world_3d()->get_direct_space_state();
-	PS3DT::ShapeResult results[32];
-	PS3DT::ShapeParameters shape_params;
+	PhysicsDirectSpaceState3D::ShapeResult results[32];
+	PhysicsDirectSpaceState3D::ShapeParameters shape_params;
 	shape_params.shape_rid = shape->get_rid();
 	shape_params.collide_with_areas = true;
 	const int num_hits = ss->intersect_shape(shape_params, results, 32);
 	for (int i = 0; i < num_hits; i++) {
-		const PS3DT::ShapeResult &result = results[i];
+		const PhysicsDirectSpaceState3D::ShapeResult &result = results[i];
 		if (!result.collider) {
 			continue;
 		}
@@ -1540,9 +1539,7 @@ void RuntimeNodeSelect::_reset_camera_3d() {
 	if (game_camera) {
 		Transform3D transform = game_camera->get_camera_transform();
 		transform.translate_local(0, 0, -cursor.distance);
-		cursor.pos_x = transform.origin.x;
-		cursor.pos_y = transform.origin.y;
-		cursor.pos_z = transform.origin.z;
+		cursor.pos = transform.origin;
 
 		cursor.x_rot = -game_camera->get_global_rotation().x;
 		cursor.y_rot = -game_camera->get_global_rotation().y;

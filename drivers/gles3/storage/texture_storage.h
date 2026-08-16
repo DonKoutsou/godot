@@ -396,12 +396,12 @@ struct RenderTarget {
 		RID velocity_depth;
 
 		struct FBOCacheEntry {
-			GLuint fbo = 0;
-			GLuint color = 0;
-			GLuint depth = 0;
+			GLuint fbo;
+			GLuint color;
+			GLuint depth;
 			Size2i size;
 			Vector<GLuint> allocated_textures;
-			bool depth_has_stencil = false;
+			bool depth_has_stencil;
 		};
 		RBMap<uint32_t, FBOCacheEntry> fbo_cache;
 

@@ -61,7 +61,6 @@
 #endif
 
 #include <dlfcn.h>
-#include <stdlib.h>
 #include <sys/system_properties.h>
 
 const char *OS_Android::ANDROID_EXEC_PATH = "apk";
@@ -499,10 +498,6 @@ String OS_Android::get_model_name() const {
 	return OS_Unix::get_model_name();
 }
 
-String OS_Android::get_processor_name() const {
-	return get_system_property("ro.soc.model");
-}
-
 String OS_Android::get_data_path() const {
 	return OS::get_user_data_dir();
 }
@@ -807,9 +802,15 @@ Error OS_Android::move_to_trash(const String &p_path) {
 
 	// Check if it's a directory
 	if (da_ref->dir_exists(p_path)) {
-		RETURN_IF_ERROR(da_ref->change_dir(p_path));
+		Error err = da_ref->change_dir(p_path);
+		if (err) {
+			return err;
+		}
 		// This is directory, let's erase its contents
-		RETURN_IF_ERROR(da_ref->erase_contents_recursive());
+		err = da_ref->erase_contents_recursive();
+		if (err) {
+			return err;
+		}
 		// Remove the top directory
 		return da_ref->remove(p_path);
 	} else if (da_ref->file_exists(p_path)) {
@@ -984,11 +985,6 @@ Error OS_Android::kill(const ProcessID &p_pid) {
 
 String OS_Android::get_system_ca_certificates() {
 	return godot_java->get_ca_certificates();
-}
-
-Error OS_Android::get_entropy(uint8_t *r_buffer, int p_bytes) {
-	arc4random_buf(r_buffer, p_bytes);
-	return OK;
 }
 
 Error OS_Android::setup_remote_filesystem(const String &p_server_host, int p_port, const String &p_password, String &r_project_path) {
