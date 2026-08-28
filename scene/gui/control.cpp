@@ -2107,6 +2107,11 @@ void Control::layout_pending_finish() {
 	emit_signal(SNAME("_layout_pending_finished"));
 }
 
+bool Control::is_expanded_by_desired_size() const {
+	ERR_READ_THREAD_GUARD_V(false);
+	return data.expanded_by_desired_size;
+}
+
 Control *Control::get_layout_pending_control_in_tree() const {
 	Control *current_node = const_cast<Control *>(this);
 	while (current_node != nullptr) {

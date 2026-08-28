@@ -34,9 +34,7 @@
 #include "core/object/class_db.h"
 #include "core/os/memory.h"
 
-extern "C" {
-#include <pcre2.h>
-}
+#include <thirdparty/pcre2/src/pcre2.h>
 
 static void *_regex_malloc(PCRE2_SIZE size, void *user) {
 	return memalloc(size);
