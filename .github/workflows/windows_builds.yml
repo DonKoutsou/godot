@@ -59,7 +59,7 @@ jobs:
             cache-name: windows-template-debug-console
             target: template_debug
             scons-flags: windows_subsystem=console
-            bin: ./bin/godot.windows.template_debug.x86_64.console.exe
+            bin: ./bin/godot.windows.template_debug.x86_64.exe
             compiler: msvc
 
     steps:
